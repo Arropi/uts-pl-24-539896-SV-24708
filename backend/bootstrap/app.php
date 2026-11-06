@@ -19,6 +19,24 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Database\QueryException::class,
         ]);
 
+        $exceptions->render(function (\Illuminate\Database\QueryException $e, \Illuminate\Http\Request $request) {
+            if (! $request->attributes->get('db_failure_logged')) {
+                \Illuminate\Support\Facades\Log::channel('stdout')->error('coral_colony.db_failure', [
+                    'event' => 'coral_colony.db_failure',
+                    'actor' => ['user_id' => 'guest'],
+                    'action' => 'store_coral_colony',
+                    'reason' => 'database_unreachable_or_query_failed',
+                    'exception' => get_class($e),
+                    'sql_state' => $e->errorInfo[0] ?? null,
+                    'error_code' => $e->errorInfo[1] ?? ($e->getCode() ?: null),
+                ]);
+            }
+
+            return response()->json([
+                'message' => 'Database error occurred.',
+            ], 503);
+        });
+
         $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, \Illuminate\Http\Request $request) {
             return response()->json([
                 'message' => 'Unauthenticated.'

@@ -63,6 +63,7 @@ class CoralColonyController extends Controller
                 'sql_state' => $e->errorInfo[0] ?? null,
                 'error_code' => $e->errorInfo[1] ?? null,
             ]);
+            $request->attributes->set('db_failure_logged', true);
             throw $e;
         }
 
