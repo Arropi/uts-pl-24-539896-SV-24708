@@ -126,6 +126,8 @@ services:
     restart: unless-stopped
     logging: *default-logging
     privileged: true
+    command:
+      - "--docker=unix:///dev/null"
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro

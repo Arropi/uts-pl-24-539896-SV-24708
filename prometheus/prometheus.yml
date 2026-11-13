@@ -21,6 +21,39 @@ scrape_configs:
     static_configs:
       - targets:
           - cadvisor:8080
+    metric_relabel_configs:
+      - source_labels: [id]
+        regex: '/docker/([0-9a-f]{12})[0-9a-f]*'
+        target_label: name
+        replacement: '$1'
+      - source_labels: [id]
+        regex: '/docker/e1a448c69e7c.*'
+        target_label: name
+        replacement: 'coral_backend'
+      - source_labels: [id]
+        regex: '/docker/0b5e13e0e90a.*'
+        target_label: name
+        replacement: 'coral_frontend'
+      - source_labels: [id]
+        regex: '/docker/3c04f2920887.*'
+        target_label: name
+        replacement: 'coral_mysql'
+      - source_labels: [id]
+        regex: '/docker/e523d54d30bf.*'
+        target_label: name
+        replacement: 'coral_prometheus'
+      - source_labels: [id]
+        regex: '/docker/4ca5f5a5d3a4.*'
+        target_label: name
+        replacement: 'coral_grafana'
+      - source_labels: [id]
+        regex: '/docker/c7839bdef96c.*'
+        target_label: name
+        replacement: 'coral_cadvisor'
+      - source_labels: [id]
+        regex: '/docker/d7157cc9316e.*'
+        target_label: name
+        replacement: 'coral_node_exporter'
 
   - job_name: node-exporter
     static_configs:
