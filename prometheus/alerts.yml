@@ -1,0 +1,13 @@
+groups:
+  - name: application-availability
+    rules:
+      - alert: ApplicationTargetDown
+        expr: up{job="application"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: backend
+        annotations:
+          summary: "Aplikasi backend tidak dapat dijangkau Prometheus"
+          description: "Target application (backend:8000) berstatus DOWN selama lebih dari 1 menit."
+          action: "Periksa container aplikasi terlebih dahulu dengan menjalankan perintah docker compose ps dan docker compose logs backend."
