@@ -18,6 +18,25 @@ const showModal = ref(false)
 const isEditMode = ref(false)
 const editingId = ref(null)
 
+// Observation Modal State
+const showObservationModal = ref(false)
+const selectedColony = ref(null)
+const observations = ref([])
+const observationsLoading = ref(false)
+const observationSaving = ref(false)
+const observationError = ref('')
+const observationSuccess = ref('')
+const observationValidationErrors = ref({})
+
+const getTodayDate = () => new Date().toISOString().slice(0, 10)
+
+const observationForm = ref({
+  tanggal_observasi: getTodayDate(),
+  suhu_air_celsius: 28.5,
+  persentase_hidup: 85,
+  catatan: ''
+})
+
 // Form Data
 const form = ref({
   kode_fragmen: '',
@@ -91,6 +110,93 @@ const openEditModal = (colony) => {
 const closeModal = () => {
   showModal.value = false
   resetForm()
+}
+
+// Fetch Observation Logs for a Colony
+const fetchObservations = async (colonyId) => {
+  observationsLoading.value = true
+  observationError.value = ''
+  try {
+    const res = await api.get(`/coral-colonies/${colonyId}/observations`)
+    observations.value = res.data.data || []
+    if (res.data.colony) {
+      selectedColony.value = { ...selectedColony.value, ...res.data.colony }
+    }
+  } catch (err) {
+    if (err.response && err.response.status === 401) {
+      handleLogout()
+    } else {
+      observationError.value = err.response?.data?.message || 'Gagal memuat riwayat observasi koloni.'
+    }
+  } finally {
+    observationsLoading.value = false
+  }
+}
+
+// Open Observation Modal
+const openObservationModal = (colony) => {
+  selectedColony.value = { ...colony }
+  observations.value = []
+  observationError.value = ''
+  observationSuccess.value = ''
+  observationValidationErrors.value = {}
+  observationForm.value = {
+    tanggal_observasi: getTodayDate(),
+    suhu_air_celsius: 28.5,
+    persentase_hidup: colony.persentase_hidup,
+    catatan: ''
+  }
+  showObservationModal.value = true
+  fetchObservations(colony.id)
+}
+
+const closeObservationModal = () => {
+  showObservationModal.value = false
+  selectedColony.value = null
+  observations.value = []
+  observationError.value = ''
+  observationSuccess.value = ''
+  observationValidationErrors.value = {}
+}
+
+// Submit New Observation
+const handleObservationSubmit = async () => {
+  if (!selectedColony.value) return
+  observationSaving.value = true
+  observationError.value = ''
+  observationSuccess.value = ''
+  observationValidationErrors.value = {}
+
+  try {
+    const res = await api.post(
+      `/coral-colonies/${selectedColony.value.id}/observations`,
+      observationForm.value
+    )
+    const isThermalStress = Number(observationForm.value.suhu_air_celsius) > 30.0
+    observationSuccess.value = isThermalStress
+      ? 'Observasi tersimpan. Suhu > 30.0°C terdeteksi, status koloni otomatis diperbarui ke Pemutihan/Bleaching.'
+      : 'Observasi lapangan berhasil dicatat dan persentase hidup koloni diperbarui.'
+
+    if (res.data.colony) {
+      selectedColony.value = { ...selectedColony.value, ...res.data.colony }
+    }
+    observationForm.value.catatan = ''
+    await Promise.all([
+      fetchObservations(selectedColony.value.id),
+      fetchColonies()
+    ])
+  } catch (err) {
+    if (err.response && err.response.status === 422) {
+      observationValidationErrors.value = err.response.data.errors || {}
+      observationError.value = err.response.data.message || 'Validasi observasi gagal.'
+    } else if (err.response && err.response.status === 401) {
+      handleLogout()
+    } else {
+      observationError.value = err.response?.data?.message || 'Gagal menyimpan catatan observasi.'
+    }
+  } finally {
+    observationSaving.value = false
+  }
 }
 
 // Submit Form (Create / Update)
@@ -320,6 +426,9 @@ onMounted(() => {
                   {{ colony.catatan_observasi || '-' }}
                 </td>
                 <td class="actions-cell">
+                  <button @click="openObservationModal(colony)" class="btn-sm btn-obs" title="Riwayat & Catat Observasi Lapangan">
+                    Observasi
+                  </button>
                   <button @click="openEditModal(colony)" class="btn-sm btn-edit" title="Ubah Observasi">
                     Edit
                   </button>
@@ -451,6 +560,144 @@ onMounted(() => {
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Modal Log Observasi Lapangan -->
+    <div v-if="showObservationModal && selectedColony" class="modal-overlay" @click.self="closeObservationModal">
+      <div class="modal-dialog modal-wide">
+        <div class="modal-header">
+          <div>
+            <h3>Log Observasi Lapangan — {{ selectedColony.kode_fragmen }}</h3>
+            <p class="modal-subtitle">
+              <em>{{ selectedColony.spesies_ilmiah }}</em> · Hidup: {{ selectedColony.persentase_hidup }}% ·
+              <span :class="['status-badge', getStatusBadgeClass(selectedColony.status_kesehatan)]">
+                {{ selectedColony.status_kesehatan }}
+              </span>
+            </p>
+          </div>
+          <button @click="closeObservationModal" class="close-btn">&times;</button>
+        </div>
+
+        <div class="modal-body">
+          <div v-if="observationSuccess" class="alert alert-success">
+            ✓ {{ observationSuccess }}
+          </div>
+          <div v-if="observationError" class="alert alert-error">
+            ⚠️ {{ observationError }}
+          </div>
+
+          <form @submit.prevent="handleObservationSubmit" class="obs-form-box">
+            <h4 class="section-title">Tambah Catatan Observasi Baru</h4>
+            <p class="obs-rule-hint">
+              Aturan lapangan: maksimal 3 observasi per bulan kalender per koloni (1 per tanggal). Suhu &gt; 30.0 °C otomatis menandai status Pemutihan/Bleaching.
+            </p>
+
+            <div class="form-row-three">
+              <div class="form-group">
+                <label>Tanggal Observasi *</label>
+                <input
+                  v-model="observationForm.tanggal_observasi"
+                  type="date"
+                  required
+                />
+                <span v-if="observationValidationErrors.tanggal_observasi" class="input-error">
+                  {{ observationValidationErrors.tanggal_observasi[0] }}
+                </span>
+              </div>
+
+              <div class="form-group">
+                <label>Suhu Air (°C) *</label>
+                <input
+                  v-model.number="observationForm.suhu_air_celsius"
+                  type="number"
+                  step="0.1"
+                  min="15"
+                  max="40"
+                  required
+                />
+                <span v-if="observationValidationErrors.suhu_air_celsius" class="input-error">
+                  {{ observationValidationErrors.suhu_air_celsius[0] }}
+                </span>
+              </div>
+
+              <div class="form-group">
+                <label>Persentase Hidup (%) *</label>
+                <input
+                  v-model.number="observationForm.persentase_hidup"
+                  type="number"
+                  min="0"
+                  max="100"
+                  required
+                />
+                <span v-if="observationValidationErrors.persentase_hidup" class="input-error">
+                  {{ observationValidationErrors.persentase_hidup[0] }}
+                </span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Catatan Lapangan (Opsional)</label>
+              <textarea
+                v-model="observationForm.catatan"
+                rows="2"
+                placeholder="Catat kondisi air, arus, pigmentasi jaringan, atau tanda stres termal..."
+              ></textarea>
+              <span v-if="observationValidationErrors.catatan" class="input-error">
+                {{ observationValidationErrors.catatan[0] }}
+              </span>
+            </div>
+
+            <div class="obs-form-actions">
+              <button type="submit" class="btn btn-primary" :disabled="observationSaving">
+                <span v-if="observationSaving">Menyimpan...</span>
+                <span v-else>+ Catat Observasi</span>
+              </button>
+            </div>
+          </form>
+
+          <div class="obs-history-section">
+            <h4 class="section-title">Riwayat Observasi ({{ observations.length }})</h4>
+            <div v-if="observationsLoading" class="loading-state">
+              Memuat riwayat observasi...
+            </div>
+            <div v-else-if="observations.length === 0" class="empty-state obs-empty">
+              Belum ada catatan observasi lapangan untuk koloni ini.
+            </div>
+            <div v-else class="table-responsive">
+              <table class="data-table obs-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Suhu Air</th>
+                    <th>% Hidup</th>
+                    <th>Pengamat</th>
+                    <th>Catatan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="obs in observations" :key="obs.id">
+                    <td><span class="code-badge">{{ obs.tanggal_observasi }}</span></td>
+                    <td>
+                      <span :class="['temp-badge', Number(obs.suhu_air_celsius) > 30 ? 'temp-hot' : 'temp-normal']">
+                        {{ Number(obs.suhu_air_celsius).toFixed(1) }} °C
+                      </span>
+                    </td>
+                    <td>{{ obs.persentase_hidup }}%</td>
+                    <td>{{ obs.observer?.name || '-' }}</td>
+                    <td class="obs-notes">{{ obs.catatan || '-' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" @click="closeObservationModal" class="btn btn-secondary">
+              Tutup
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -726,6 +973,16 @@ onMounted(() => {
   transition: all 0.15s;
 }
 
+.btn-obs {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.btn-obs:hover {
+  background: #dbeafe;
+}
+
 .btn-edit {
   background: #f0fdfa;
   color: #0d9488;
@@ -885,5 +1142,92 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
+}
+
+.modal-wide {
+  max-width: 780px;
+}
+
+.modal-subtitle {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.obs-form-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #0f172a;
+}
+
+.obs-rule-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.form-row-three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.85rem;
+}
+
+.obs-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.obs-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.obs-empty {
+  padding: 1.5rem;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.obs-table th, .obs-table td {
+  padding: 0.65rem 0.75rem;
+  font-size: 0.84rem;
+}
+
+.obs-notes {
+  max-width: 240px;
+  color: #475569;
+}
+
+.temp-badge {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.temp-normal {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.temp-hot {
+  background: #fee2e2;
+  color: #b91c1c;
 }
 </style>
