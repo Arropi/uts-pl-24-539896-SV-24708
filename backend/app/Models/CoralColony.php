@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\CoralColonyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CoralColony extends Model
 {
@@ -44,5 +45,10 @@ class CoralColony extends Model
             'kedalaman_meter' => 'float',
             'persentase_hidup' => 'integer',
         ];
+    }
+
+    public function observations(): HasMany
+    {
+        return $this->hasMany(CoralObservation::class, 'coral_colony_id');
     }
 }

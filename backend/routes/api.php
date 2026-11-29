@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CoralColonyController;
+use App\Http\Controllers\Api\CoralObservationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -26,4 +27,6 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::apiResource('coral-colonies', CoralColonyController::class);
+    Route::get('coral-colonies/{coralColony}/observations', [CoralObservationController::class, 'index']);
+    Route::post('coral-colonies/{coralColony}/observations', [CoralObservationController::class, 'store']);
 });
