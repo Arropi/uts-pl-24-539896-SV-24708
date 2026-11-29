@@ -1,0 +1,306 @@
+openapi: 3.0.3
+info:
+  title: Coral Reef Restoration Tracker — Coral Observations API
+  version: 1.0.0
+  description: >
+    Kontrak API untuk fitur Log Observasi Lapangan Koloni Karang.
+    Mendukung pencatatan riwayat observasi berkala per koloni dengan
+    penegakan keunikan tanggal per koloni, kuota maksimal 3 observasi
+    per bulan kalender per koloni, serta sinkronisasi otomatis persentase
+    jaringan hidup dan status stres termal (Pemutihan/Bleaching) ketika
+    suhu air melebihi 30.0 °C.
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local Docker Compose via Nginx reverse proxy
+  - url: http://localhost:8000/api
+    description: Local Backend FrankenPHP direct
+
+security:
+  - bearerAuth: []
+
+paths:
+  /coral-colonies/{coralColony}/observations:
+    parameters:
+      - name: coralColony
+        in: path
+        required: true
+        description: ID koloni karang yang diamati.
+        schema:
+          type: integer
+          minimum: 1
+          example: 1
+
+    get:
+      summary: Ambil daftar log observasi suatu koloni karang
+      description: >
+        Mengembalikan seluruh catatan observasi untuk koloni tertentu,
+        diurutkan dari tanggal observasi terbaru.
+      operationId: listCoralObservations
+      tags:
+        - Coral Observations
+      responses:
+        '200':
+          description: Daftar observasi berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, colony, data]
+                properties:
+                  message:
+                    type: string
+                    example: Coral observations retrieved successfully.
+                  colony:
+                    $ref: '#/components/schemas/ColonySummary'
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoralObservation'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    post:
+      summary: Catat log observasi lapangan baru untuk suatu koloni
+      description: >
+        Menyimpan satu log observasi baru, menyinkronkan `persentase_hidup`
+        pada koloni induk, dan otomatis mengubah `status_kesehatan` koloni
+        induk menjadi `Pemutihan/Bleaching` jika `suhu_air_celsius > 30.0`.
+        Ditolak dengan 422 jika tanggal sudah ada pada koloni yang sama atau
+        koloni telah mencapai kuota maksimal 3 observasi pada bulan kalender
+        yang sama.
+      operationId: createCoralObservation
+      tags:
+        - Coral Observations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCoralObservationRequest'
+            examples:
+              normalObservation:
+                summary: Observasi normal (suhu <= 30.0 °C)
+                value:
+                  tanggal_observasi: '2026-11-10'
+                  suhu_air_celsius: 28.4
+                  persentase_hidup: 92
+                  catatan: Pertumbuhan ujung cabang stabil dan air jernih.
+              thermalStressObservation:
+                summary: Observasi stres termal (suhu > 30.0 °C)
+                value:
+                  tanggal_observasi: '2026-11-18'
+                  suhu_air_celsius: 31.2
+                  persentase_hidup: 68
+                  catatan: Terlihat pemutihan awal pada tepi koloni akibat anomali panas.
+      responses:
+        '201':
+          description: Observasi berhasil disimpan dan kondisi koloni induk disinkronkan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, data, colony]
+                properties:
+                  message:
+                    type: string
+                    example: Coral observation recorded successfully.
+                  data:
+                    $ref: '#/components/schemas/CoralObservation'
+                  colony:
+                    $ref: '#/components/schemas/ColonySummary'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum Token
+
+  schemas:
+    CreateCoralObservationRequest:
+      type: object
+      required:
+        - tanggal_observasi
+        - suhu_air_celsius
+        - persentase_hidup
+      properties:
+        tanggal_observasi:
+          type: string
+          format: date
+          description: Tanggal observasi (YYYY-MM-DD), unik per koloni, maksimal 3 entri per bulan kalender.
+          example: '2026-11-10'
+        suhu_air_celsius:
+          type: number
+          format: float
+          minimum: 15.0
+          maximum: 40.0
+          description: Suhu air laut dalam derajat Celsius. Nilai > 30.0 memicu status Pemutihan/Bleaching.
+          example: 28.5
+        persentase_hidup:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Persentase jaringan hidup koloni saat diamati (0-100).
+          example: 90
+        catatan:
+          type: string
+          nullable: true
+          maxLength: 1000
+          description: Catatan lapangan opsional peneliti.
+          example: Kondisi arus tenang dan visibilitas 10 meter.
+
+    ObserverSummary:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Peneliti Terumbu Karang
+
+    ColonySummary:
+      type: object
+      required: [id, kode_fragmen, spesies_ilmiah, persentase_hidup, status_kesehatan]
+      properties:
+        id:
+          type: integer
+          example: 1
+        kode_fragmen:
+          type: string
+          example: CRL-2026-001
+        spesies_ilmiah:
+          type: string
+          example: Acropora cervicornis
+        persentase_hidup:
+          type: integer
+          example: 68
+        status_kesehatan:
+          type: string
+          enum: [Sehat, Pemulihan, Pemutihan/Bleaching]
+          example: Pemutihan/Bleaching
+
+    CoralObservation:
+      type: object
+      required:
+        - id
+        - coral_colony_id
+        - user_id
+        - tanggal_observasi
+        - suhu_air_celsius
+        - persentase_hidup
+        - catatan
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          example: 12
+        coral_colony_id:
+          type: integer
+          example: 1
+        user_id:
+          type: integer
+          example: 1
+        tanggal_observasi:
+          type: string
+          format: date
+          example: '2026-11-18'
+        suhu_air_celsius:
+          type: number
+          format: float
+          example: 31.2
+        persentase_hidup:
+          type: integer
+          example: 68
+        catatan:
+          type: string
+          nullable: true
+          example: Terlihat pemutihan awal pada tepi koloni akibat anomali panas.
+        observer:
+          $ref: '#/components/schemas/ObserverSummary'
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-11-29T13:30:00.000000Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-11-29T13:30:00.000000Z'
+
+  responses:
+    UnauthorizedError:
+      description: Token Sanctum tidak ada atau tidak valid.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message:
+                type: string
+                example: Unauthenticated.
+
+    NotFoundError:
+      description: Koloni karang tidak ditemukan.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message:
+                type: string
+                example: Coral colony not found.
+
+    ValidationError:
+      description: Validasi payload gagal atau aturan bisnis dilanggar.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message, errors]
+            properties:
+              message:
+                type: string
+                example: Kuota observasi koloni pada bulan ini sudah mencapai batas maksimal 3 kali.
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+          examples:
+            duplicateDate:
+              summary: Tanggal observasi duplikat pada koloni yang sama
+              value:
+                message: Observasi untuk koloni ini pada tanggal tersebut sudah tercatat.
+                errors:
+                  tanggal_observasi:
+                    - Observasi untuk koloni ini pada tanggal tersebut sudah tercatat.
+            monthlyQuotaExceeded:
+              summary: Observasi ke-4 pada bulan kalender yang sama ditolak
+              value:
+                message: Kuota observasi koloni pada bulan ini sudah mencapai batas maksimal 3 kali.
+                errors:
+                  tanggal_observasi:
+                    - Kuota observasi koloni pada bulan ini sudah mencapai batas maksimal 3 kali.
+            invalidRange:
+              summary: Suhu air atau persentase hidup di luar rentang valid
+              value:
+                message: The suhu air celsius field must be between 15 and 40.
+                errors:
+                  suhu_air_celsius:
+                    - The suhu air celsius field must be between 15 and 40.
+                  persentase_hidup:
+                    - The persentase hidup field must be between 0 and 100.
