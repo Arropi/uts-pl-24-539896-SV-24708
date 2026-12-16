@@ -4,8 +4,8 @@ import api from '../api/axios'
 
 const emit = defineEmits(['login-success'])
 
-const email = ref('admin@coraltracker.id')
-const password = ref('password123')
+const email = ref('')
+const password = ref('')
 const loading = ref(false)
 const errorMessage = ref('')
 
@@ -79,11 +79,6 @@ const handleLogin = async () => {
           <span v-else>Masuk ke Dashboard</span>
         </button>
       </form>
-
-      <div class="demo-credentials">
-        <p><strong>Akun Uji Default:</strong></p>
-        <code>admin@coraltracker.id</code> / <code>password123</code>
-      </div>
     </div>
   </div>
 </template>
@@ -195,24 +190,5 @@ const handleLogin = async () => {
 .btn-primary:disabled {
   opacity: 0.65;
   cursor: not-allowed;
-}
-
-.demo-credentials {
-  margin-top: 1.75rem;
-  padding: 0.75rem;
-  background-color: #f8fafc;
-  border-radius: 8px;
-  border: 1px dashed #cbd5e1;
-  font-size: 0.8rem;
-  color: #475569;
-  text-align: center;
-}
-
-.demo-credentials code {
-  background: #e2e8f0;
-  padding: 0.15rem 0.35rem;
-  border-radius: 4px;
-  color: #0f172a;
-  font-family: monospace;
 }
 </style>

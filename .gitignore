@@ -1,9 +1,18 @@
 # Environment files
 .env
-.env.backup
+.env.*
+!.env.example
 backend/.env
+backend/.env.*
+!backend/.env.example
 frontend/.env
-frontend/.env.local
+frontend/.env.*
+!frontend/.env.example
+
+# Private keys & certificates
+*.pem
+*.key
+backend/storage/*.key
 
 # Dependencies & Build artifacts
 node_modules/
@@ -14,7 +23,9 @@ frontend/dist/
 *.sqlite
 *.sqlite-journal
 
-# Local logs & caches
+# Local logs, caches & scan outputs
 *.log
 .phpunit.cache
+trivy-*.json
+trivy-*.sarif
 
