@@ -1,0 +1,38 @@
+# Version control & CI
+.git
+.gitignore
+.github
+
+# Environment & secrets
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+*.pem
+*.key
+
+# Dependencies & build outputs
+node_modules
+**/node_modules
+backend/vendor
+frontend/dist
+
+# Tests & QA artifacts
+tests
+**/tests
+**/*.test.*
+**/*.spec.*
+backend/phpunit.xml
+.phpunit.cache
+coverage
+
+# Documentation & local artifacts
+*.md
+openapi.yaml
+postman_collection.json
+*.log
+*.sqlite
+*.sqlite-journal
+.DS_Store

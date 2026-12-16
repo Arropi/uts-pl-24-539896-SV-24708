@@ -1,7 +1,40 @@
+# Version control
+.git
+.gitignore
+.github
+
+# Environment & secrets
 .env
+.env.*
+storage/*.key
+*.pem
+*.key
+
+# Dependencies & local caches
 vendor
 node_modules
-.git
-storage/*.key
 .phpunit.cache
+
+# Tests & QA files
 tests
+phpunit.xml
+*.sqlite
+*.sqlite-journal
+
+# Local logs & runtime files
+*.log
+bootstrap/cache/*.php
+storage/logs/*
+!storage/logs/.gitignore
+storage/framework/cache/data/*
+!storage/framework/cache/data/.gitignore
+storage/framework/sessions/*
+!storage/framework/sessions/.gitignore
+storage/framework/views/*
+!storage/framework/views/.gitignore
+
+# Build & documentation files
+Dockerfile
+.dockerignore
+README.md
+.DS_Store

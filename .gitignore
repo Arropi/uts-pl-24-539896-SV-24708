@@ -26,6 +26,7 @@ frontend/dist/
 # Local logs, caches & scan outputs
 *.log
 .phpunit.cache
+.DS_Store
 trivy-*.json
 trivy-*.sarif
 

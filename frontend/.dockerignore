@@ -1,4 +1,31 @@
+# Version control
+.git
+.gitignore
+.github
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Dependencies & build outputs
 node_modules
 dist
-.git
-.env*
+
+# Tests & QA files
+tests
+test
+__tests__
+*.test.*
+*.spec.*
+coverage
+vitest.config.*
+jest.config.*
+
+# Local logs & metadata
+*.log
+Dockerfile
+.dockerignore
+README.md
+.DS_Store
