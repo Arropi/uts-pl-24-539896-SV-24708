@@ -1,0 +1,67 @@
+name: Trivy Security Scan
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # Jadwal pemindaian otomatis mingguan setiap Senin pukul 02:00 UTC (09:00 WIB)
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy-fs:
+    name: Trivy Filesystem & IaC Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy filesystem scan (vuln, secret, misconfig)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret,misconfig'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          format: 'table'
+          exit-code: '1'
+
+  trivy-images:
+    name: Trivy Container Image Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build Backend Image for Scanning
+        run: docker build -t coral-backend:scan ./backend
+
+      - name: Run Trivy scan on Backend Image
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: 'coral-backend:scan'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          format: 'table'
+          exit-code: '1'
+
+      - name: Build Frontend Image for Scanning
+        run: docker build -t coral-frontend:scan ./frontend
+
+      - name: Run Trivy scan on Frontend Image
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: 'coral-frontend:scan'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          format: 'table'
+          exit-code: '1'
